@@ -97,6 +97,128 @@ def prepare_input(applicant):
 
     return encoded
 
+# --------------------------------------------------
+# FINANCIAL ASSESSMENT TOOL
+# --------------------------------------------------
+
+def assess_financial_profile(applicant):
+
+    income = applicant["Monthly_Gross_Income"]
+
+    housing = applicant["Monthly_Housing_Payment"]
+
+    requested_amount = applicant["Requested_Loan_Amount"]
+
+    if income > 0:
+
+        housing_ratio = housing / income
+
+        annual_income = income * 12
+
+        loan_income_ratio = (
+            requested_amount / annual_income
+        )
+
+    else:
+
+        housing_ratio = None
+
+        annual_income = None
+
+        loan_income_ratio = None
+
+    return {
+        "Annual Income": annual_income,
+        "Housing-to-Income Ratio": housing_ratio,
+        "Loan-to-Annual-Income Ratio": loan_income_ratio
+    }
+
+# --------------------------------------------------
+# UNDERWRITING ASSESSMENT TOOL
+# --------------------------------------------------
+
+def underwriting_agent(
+    applicant,
+    prediction,
+    score,
+    results_df
+):
+
+    financial = assess_financial_profile(applicant)
+
+    best = results_df.loc[
+        results_df["Expected Payout"].idxmax()
+    ]
+
+    review_items = []
+
+    if applicant["FICO_score"] < 580:
+
+        review_items.append(
+            "Review the applicant's credit history."
+        )
+
+    housing_ratio = financial[
+        "Housing-to-Income Ratio"
+    ]
+
+    if (
+        housing_ratio is not None
+        and housing_ratio > 0.35
+    ):
+
+        review_items.append(
+            "Review housing expenses relative "
+            "to reported income."
+        )
+
+    if applicant["Ever_Bankrupt_or_Foreclose"] == 1:
+
+        review_items.append(
+            "Review previous bankruptcy or foreclosure."
+        )
+
+    if applicant["Monthly_Gross_Income"] <= 0:
+
+        review_items.append(
+            "Verify reported monthly income."
+        )
+
+    if applicant["Employment_Sector"] == "Unknown":
+
+        review_items.append(
+            "Request additional employment information."
+        )
+
+    if abs(score - 0.50) < 0.10:
+
+        review_items.append(
+            "The model score is close to the "
+            "classification threshold."
+        )
+
+    return {
+        "Predicted Outcome":
+            "Approved" if prediction == 1 else "Denied",
+
+        "Classification Score":
+            score,
+
+        "Recommended Lender":
+            best["Lender"],
+
+        "Estimated Approval Probability":
+            best["Approval Probability"],
+
+        "Expected Payout":
+            best["Expected Payout"],
+
+        "Financial Metrics":
+            financial,
+
+        "Review Items":
+            review_items
+    }
 
 # --------------------------------------------------
 # 4. APPLICATION TITLE
@@ -357,4 +479,113 @@ if st.button(
     st.caption(
         "Alternative lender outcomes are hypothetical "
         "model estimates and are not guaranteed."
+    )
+
+    # --------------------------------------------------
+    # 10. CREDIT RISK UNDERWRITING AGENT
+    # --------------------------------------------------
+
+    st.divider()
+
+    st.header("Credit Risk Underwriting Agent")
+
+    st.write(
+        "Automated assessment based on the applicant's "
+        "financial information and trained model outputs."
+    )
+
+    assessment = underwriting_agent(
+        applicant,
+        prediction,
+        score,
+        results_df
+    )
+
+    financial = assessment["Financial Metrics"]
+
+    st.subheader("Financial Profile")
+
+    metric1, metric2, metric3 = st.columns(3)
+
+    annual_income = financial["Annual Income"]
+
+    housing_ratio = financial["Housing-to-Income Ratio"]
+
+    loan_ratio = financial["Loan-to-Annual-Income Ratio"]
+
+    metric1.metric(
+        "Annual Gross Income",
+        f"${annual_income:,.2f}"
+        if annual_income is not None
+        else "Unavailable"
+    )
+
+    metric2.metric(
+        "Housing-to-Income Ratio",
+        f"{housing_ratio:.2%}"
+        if housing_ratio is not None
+        else "Unavailable"
+    )
+
+    metric3.metric(
+        "Loan-to-Annual-Income Ratio",
+        f"{loan_ratio:.2%}"
+        if loan_ratio is not None
+        else "Unavailable"
+    )
+
+    st.subheader("Underwriting Summary")
+
+    st.write(
+        f"**Predicted Outcome:** "
+        f"{assessment['Predicted Outcome']}"
+    )
+
+    st.write(
+        f"**Classification Score:** "
+        f"{assessment['Classification Score']:.2%}"
+    )
+
+    st.write(
+        f"**Recommended Lender:** "
+        f"{assessment['Recommended Lender']}"
+    )
+
+    st.write(
+        f"**Estimated Approval Probability:** "
+        f"{assessment['Estimated Approval Probability']:.2%}"
+    )
+
+    st.write(
+        f"**Expected Payout:** "
+        f"${assessment['Expected Payout']:,.2f}"
+    )
+
+    st.subheader("Additional Review Considerations")
+
+    if assessment["Review Items"]:
+
+        for item in assessment["Review Items"]:
+
+            st.warning(item)
+
+    else:
+
+        st.info(
+            "No additional review items were triggered "
+            "by the demonstration rules."
+        )
+
+    st.subheader("Limitations")
+
+    st.write(
+        "This assessment is based on historical "
+        "loan approval patterns. It does not predict "
+        "loan repayment or default and should not "
+        "be used to make actual lending decisions."
+    )
+
+    st.caption(
+        "Review thresholds are illustrative rather "
+        "than learned model decision rules."
     )
