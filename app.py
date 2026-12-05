@@ -1,8 +1,52 @@
-
+from openai import OpenAI
+import json
 import streamlit as st
 import pandas as pd
 import pickle
 from pathlib import Path
+
+# --------------------------------------------------
+# AI REPORT GENERATION
+# --------------------------------------------------
+
+def generate_ai_report(assessment):
+
+    client = OpenAI(
+        api_key=st.secrets["OPENAI_API_KEY"]
+    )
+
+    prompt = f"""
+    Generate a concise educational underwriting
+    assessment using the supplied hypothetical
+    model results.
+
+    Include:
+
+    1. Financial profile summary.
+    2. Interpretation of the model prediction.
+    3. Explanation of the expected payout calculation.
+    4. Additional data verification considerations.
+    5. Limitations of the analysis.
+
+    Use only the supplied information.
+    Do not invent statistics, probabilities, or facts.
+    Do not issue an actual lending decision.
+    Explain that approval prediction is not the same
+    as predicting default or repayment.
+
+    Assessment data:
+
+    {json.dumps(assessment, default=str)}
+    """
+
+    response = client.responses.create(
+        model="gpt-4.1-mini",
+        input=prompt,
+        max_output_tokens=600,
+        store=False
+    )
+
+    return response.output_text
 
 # --------------------------------------------------
 # 1. PAGE CONFIGURATION
