@@ -14,27 +14,48 @@ import hmac
 def generate_ai_report(assessment):
 
     client = OpenAI(
-        api_key=st.secrets["OPENAI_API_KEY"]
+        api_key=st.secrets["OPENAI_API_KEY"],
+        max_retries=0,
+        timeout=60.0
     )
 
     prompt = f"""
-    Generate a concise educational underwriting
-    assessment using the supplied hypothetical
-    model results.
+    You are an educational underwriting assistant
+    for a university business analytics case study.
 
-    Include:
+    Generate a concise, professional assessment
+    using the supplied hypothetical model results.
 
-    1. Financial profile summary.
-    2. Interpretation of the model prediction.
-    3. Explanation of the expected payout calculation.
-    4. Additional data verification considerations.
-    5. Limitations of the analysis.
+    Include the following sections:
 
-    Use only the supplied information.
-    Do not invent statistics, probabilities, or facts.
-    Do not issue an actual lending decision.
-    Explain that approval prediction is not the same
-    as predicting default or repayment.
+    1. Financial Profile
+    Summarize the financial metrics provided.
+
+    2. Loan Approval Prediction
+    Explain the classification model's output.
+    Distinguish the classification score from
+    a calibrated approval probability.
+
+    3. Lender Optimization
+    Summarize the routing model's recommendation
+    and explain the expected payout calculation.
+
+    4. Additional Review Considerations
+    Summarize the supplied review items and
+    identify information that requires verification.
+
+    5. Limitations
+    Explain that these results are hypothetical
+    and that predicting loan approval is not
+    equivalent to predicting loan default.
+
+    Requirements:
+    - Use only the supplied information.
+    - Do not invent statistics or probabilities.
+    - Do not change the trained model's predictions.
+    - Do not issue actual lending decisions.
+    - Keep the report under 250 words.
+    - Use clear, professional language.
 
     Assessment data:
 
@@ -42,7 +63,7 @@ def generate_ai_report(assessment):
     """
 
     response = client.responses.create(
-        model="gpt-4.1-mini",
+        model="gpt-6-luna",
         input=prompt,
         max_output_tokens=600,
         store=False
