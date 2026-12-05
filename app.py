@@ -401,11 +401,29 @@ applicant = {
 # 7. GENERATE APPROVAL PREDICTION
 # --------------------------------------------------
 
+# Store application analysis in session state
+
+if "analysis_complete" not in st.session_state:
+    st.session_state["analysis_complete"] = False
+
 if st.button(
     "Analyze Application",
     type="primary",
     use_container_width=True
 ):
+
+    st.session_state["analysis_complete"] = True
+
+    st.session_state["analyzed_applicant"] = applicant.copy()
+
+    st.session_state.pop("ai_report", None)
+
+
+if st.session_state["analysis_complete"]:
+
+    applicant = st.session_state["analyzed_applicant"].copy()
+
+    lender = applicant["Lender"]
 
     model_input = prepare_input(applicant)
 
@@ -656,3 +674,98 @@ if st.button(
         "Review thresholds are illustrative rather "
         "than learned model decision rules."
     )
+
+    # --------------------------------------------------
+    # 11. AI-GENERATED UNDERWRITING ASSESSMENT
+    # --------------------------------------------------
+
+    st.divider()
+
+    st.header("AI-Generated Underwriting Assessment")
+
+    st.write(
+        "Generate a professional narrative assessment "
+        "based on the trained model results, financial "
+        "metrics, and lender optimization analysis."
+    )
+
+    st.caption(
+        "This optional feature uses generative AI "
+        "and is restricted to authorized users."
+    )
+
+    if (
+        "OPENAI_API_KEY" not in st.secrets
+        or "AI_REPORT_PASSWORD" not in st.secrets
+    ):
+
+        st.info(
+            "AI report generation is currently unavailable. "
+            "All standard analysis tools remain available."
+        )
+
+    else:
+
+        password = st.text_input(
+            "Enter AI report access password",
+            type="password"
+        )
+
+        authorized = hmac.compare_digest(
+            password.encode("utf-8"),
+            str(
+                st.secrets["AI_REPORT_PASSWORD"]
+            ).encode("utf-8")
+        )
+
+        if authorized:
+
+            st.success("AI report access authorized.")
+
+            if st.button(
+                "Generate AI Assessment",
+                type="primary",
+                disabled="ai_report" in st.session_state
+            ):
+
+                try:
+
+                    with st.spinner(
+                        "Generating underwriting assessment..."
+                    ):
+
+                        st.session_state["ai_report"] = (
+                            generate_ai_report(assessment)
+                        )
+
+                except Exception:
+
+                    st.error(
+                        "The AI assessment could not be "
+                        "generated. Please try again later. "
+                        "The standard analysis remains available."
+                    )
+
+            if "ai_report" in st.session_state:
+
+                st.markdown(
+                    st.session_state["ai_report"]
+                )
+
+                st.download_button(
+                    label="Download AI Assessment",
+                    data=st.session_state["ai_report"],
+                    file_name="underwriting_assessment.txt",
+                    mime="text/plain"
+                )
+
+        elif password:
+
+            st.error("Incorrect access password.")
+
+        else:
+
+            st.info(
+                "Enter the access password to enable "
+                "AI-generated assessments."
+            )
